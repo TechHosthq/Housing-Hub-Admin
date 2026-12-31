@@ -16,6 +16,7 @@ import {
     SUBJECT_TYPE_LABELS,
     VerificationCaseStatus,
     VerificationDocument,
+    VerificationSubjectType,
 } from "@/types/verification";
 
 export default function AdminVerificationCasePage(
@@ -34,6 +35,11 @@ export default function AdminVerificationCasePage(
     const [rejectingDocumentId, setRejectingDocumentId] = useState<string | null>(null);
     const [documentReason, setDocumentReason] = useState("");
     const [decisionNote, setDecisionNote] = useState("");
+
+    // Naira as the reviewer types it, converted once on submit. Kept as a string so
+    // a half-typed figure does not become a number nobody meant.
+    const [annualIncome, setAnnualIncome] = useState("");
+
     const [openingDocumentId, setOpeningDocumentId] = useState<string | null>(null);
 
     const detail = response?.data;
@@ -52,6 +58,23 @@ export default function AdminVerificationCasePage(
         && documents.every((d) => d.status !== DocumentReviewStatus.Pending);
     const anyRejected = documents.some((d) => d.status === DocumentReviewStatus.Rejected);
     const anyNameMismatch = context.some((c) => c.shouldEscalate);
+    const isFinancialCase =
+        verificationCase?.subjectType === VerificationSubjectType.Financial;
+
+    /**
+     * The typed figure in kobo, or null when it is not a usable income.
+     *
+     * Whole naira only. A reviewer reading a payslip is not working to the kobo, and
+     * accepting decimals here would invite a slip of two orders of magnitude in the
+     * one number the whole check produces.
+     */
+    const incomeKobo = (() => {
+        const trimmed = annualIncome.trim().replace(/,/g, "");
+        if (trimmed === "") return null;
+        const naira = Number(trimmed);
+        if (!Number.isInteger(naira) || naira <= 0) return null;
+        return naira * 100;
+    })();
 
     /**
      * Opens a document in a new tab via a freshly minted, short-lived link.
@@ -337,18 +360,69 @@ export default function AdminVerificationCasePage(
                         </p>
                     )}
 
+                    {/*
+                        The one output of a financial case. The server refuses an
+                        approval without it, because a case reading approved while
+                        every owner still sees the candidate as unchecked is two
+                        records disagreeing about the same person.
+                    */}
+                    {isFinancialCase && (
+                        <div className="mb-5 rounded-[14px] border border-gray-100 dark:border-gray-800 p-4">
+                            <label className="block text-[12px] font-bold text-gray-700 dark:text-gray-300 mb-2">
+                                Annual income established from these documents
+                            </label>
+                            <div className="relative max-w-[260px]">
+                                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[14px] font-semibold text-gray-400">
+                                    ₦
+                                </span>
+                                <input
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={annualIncome}
+                                    onChange={(e) => setAnnualIncome(e.target.value)}
+                                    placeholder="4800000"
+                                    className="w-full rounded-[12px] border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 py-2.5 pl-9 pr-4 text-[14px] font-semibold text-gray-900 dark:text-gray-100 outline-none focus:border-emerald-500"
+                                />
+                            </div>
+
+                            {annualIncome.trim() !== "" && incomeKobo === null && (
+                                <p className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-amber-600">
+                                    <AlertTriangle size={12} />
+                                    Whole naira for the year, digits only.
+                                </p>
+                            )}
+
+                            <p className="mt-3 text-[11px] leading-relaxed text-gray-400 dark:text-gray-500">
+                                A year&apos;s income, as you read it off the documents — monthly
+                                pay times twelve, or a sensible average where it varies. The
+                                owner never sees this figure or these documents, only whether
+                                their rent fits inside it.
+                            </p>
+                        </div>
+                    )}
+
                     <div className="flex flex-wrap gap-2">
                         <button
                             type="button"
-                            disabled={!allReviewed || anyRejected || isDecidingCase}
+                            disabled={
+                                !allReviewed || anyRejected || isDecidingCase
+                                || (isFinancialCase && incomeKobo === null)
+                            }
                             onClick={() => decideCase({
                                 caseId: id,
-                                data: { outcome: VerificationCaseStatus.Approved, note: decisionNote.trim() || null },
+                                data: {
+                                    outcome: VerificationCaseStatus.Approved,
+                                    note: decisionNote.trim() || null,
+                                    verifiedAnnualIncomeKobo: isFinancialCase ? incomeKobo : null,
+                                },
                             })}
                             className="rounded-full bg-emerald-600 px-5 py-2.5 text-[13px] font-bold text-white hover:bg-emerald-700 disabled:opacity-40"
                             title={!allReviewed
                                 ? "Review every document first"
-                                : anyRejected ? "A document was rejected" : undefined}
+                                : anyRejected ? "A document was rejected"
+                                : (isFinancialCase && incomeKobo === null)
+                                    ? "Record the annual income you established"
+                                    : undefined}
                         >
                             Approve case
                         </button>
