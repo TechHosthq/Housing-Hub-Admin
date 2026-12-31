@@ -10,6 +10,7 @@ export enum VerificationSubjectType {
     Business = 1,
     Property = 2,
     Identity = 3,
+    Financial = 4,
 }
 
 export enum VerificationDocumentType {
@@ -35,6 +36,12 @@ export enum VerificationDocumentType {
     CertificateOfCompletion = 42,
     // Identity
     GovernmentIssuedId = 60,
+    // Financial
+    Payslip = 80,
+    BankStatement = 81,
+    LetterOfEmployment = 82,
+    BusinessAccountStatement = 83,
+    GuarantorLetter = 84,
 }
 
 export enum DocumentReviewStatus {
@@ -81,6 +88,11 @@ export const DOCUMENT_TYPE_LABELS: Record<number, string> = {
     [VerificationDocumentType.AuthorisationToBuild]: "Authorisation to build",
     [VerificationDocumentType.CertificateOfCompletion]: "Certificate of completion",
     [VerificationDocumentType.GovernmentIssuedId]: "Government-issued ID",
+    [VerificationDocumentType.Payslip]: "Payslip",
+    [VerificationDocumentType.BankStatement]: "Bank statement",
+    [VerificationDocumentType.LetterOfEmployment]: "Letter of employment",
+    [VerificationDocumentType.BusinessAccountStatement]: "Business account statement",
+    [VerificationDocumentType.GuarantorLetter]: "Guarantor's letter",
 };
 
 export const CASE_STATUS_LABELS: Record<number, string> = {
@@ -97,6 +109,7 @@ export const SUBJECT_TYPE_LABELS: Record<number, string> = {
     [VerificationSubjectType.Business]: "Business",
     [VerificationSubjectType.Property]: "Property title",
     [VerificationSubjectType.Identity]: "Identity",
+    [VerificationSubjectType.Financial]: "Affordability",
 };
 
 export interface VerificationCase {
@@ -178,6 +191,16 @@ export interface ReviewDocumentRequest {
 export interface DecideCaseRequest {
     outcome: VerificationCaseStatus;
     note?: string | null;
+
+    /**
+     * The annual income the reviewer read off the documents, in kobo.
+     *
+     * Required to approve a financial case and ignored on every other kind. The
+     * server refuses an approval without it, because the figure is the entire
+     * output of the check — approving without one would leave the case reading
+     * approved while every owner still saw the candidate as unchecked.
+     */
+    verifiedAnnualIncomeKobo?: number | null;
 }
 
 export interface ApiResponse<T> {

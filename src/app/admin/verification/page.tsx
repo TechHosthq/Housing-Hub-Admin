@@ -19,6 +19,12 @@ const TABS: { label: string; subjectType?: VerificationSubjectType }[] = [
     { label: "All" },
     { label: "Business", subjectType: VerificationSubjectType.Business },
     { label: "Property title", subjectType: VerificationSubjectType.Property },
+
+    // The two personal checks. Every renter who gets shortlisted produces one of
+    // each, so between them they will outnumber the supply-side cases by a wide
+    // margin and need their own queues rather than sharing "All".
+    { label: "Identity", subjectType: VerificationSubjectType.Identity },
+    { label: "Affordability", subjectType: VerificationSubjectType.Financial },
 ];
 
 /**
